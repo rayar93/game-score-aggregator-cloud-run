@@ -10,7 +10,7 @@ Originally built by **Alan Ray, Anthony Samson, and Aaron White**. Since the cou
 
 ## How it works
 
-The whole application is one Cloud Run container with **no database server**. A read-only SQLite snapshot of the catalog is baked into the image, so a request is served entirely from local disk — no network hop, no connection pool, no instance billing by the hour while nobody is visiting.
+The whole application is one Cloud Run container with **no database server**. A read-only SQLite snapshot of the catalog is baked into the image, so a request is served entirely from local disk.
 
 ```
                     ┌─────────────────────────────────┐
@@ -40,7 +40,7 @@ A game needs both a critic and a user score to appear in the ranking. Search mod
 
 The graded version ran a Cloud SQL PostgreSQL instance (`db-g1-small`) behind Cloud Run, with the ingestion job on a Cloud Scheduler trigger and credentials in Secret Manager. It worked, and it cost about **$1/day** — because a managed database bills continuously whether or not anyone visits, while Cloud Run bills only per request.
 
-For a project whose data no longer needs to change, that's the wrong trade. The rebuild made three findings:
+The rebuild made three findings:
 
 **The database was mostly staging data.** `raw_fetch` — the landing table holding every raw IGDB and Steam API response as JSONB — was **5,412 MB of the 6,168 MB database, 87.7%**. Nothing in the serving path reads it; its only consumer was an existence check in the ingest pipeline. Excluding it left ~756 MB of actual serving data.
 
@@ -50,13 +50,9 @@ For a project whose data no longer needs to change, that's the wrong trade. The 
 
 Result: **~$1/day → effectively $0**, inside Cloud Run's free tier.
 
-### What was fixed along the way
-
-Comparing the two backends surfaced a real bug: no `ORDER BY` ended in a unique column, so rows tied on the sort key had no defined order — nondeterministic in Postgres too, across query plans. Every ordering now ends in `game_id`. The alphabetical tiebreak also moved from `canonical_title` to `normalized_title`, which is already lowercased and punctuation-stripped, so `Zelda's Adventure` and `Zeldas Adventure` sort together instead of pages apart.
-
 ## The snapshot
 
-`gamedb.sqlite` is **not in this repository** — at 423 MB it exceeds GitHub's 100 MB file limit. It's published as a **[Release](../../releases)** asset and downloaded before building.
+`gamedb.sqlite` is **not in this repository** — at 423 MB it exceeds GitHub's 100 MB file limit. It is not distributed either: it is built from IGDB and Steam data under their terms, so each deployment builds its own snapshot (see Refreshing the catalog below) and keeps it out of git.
 
 | Table | Rows |
 |---|---:|
@@ -77,7 +73,7 @@ python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-frozen.txt
 
-# fetch gamedb.sqlite from the Releases page into the repo root, then:
+# build gamedb.sqlite (see Refreshing the catalog) and put it in the repo root, then:
 python db_sqlite.py                # smoke test: prints metadata and the top 5
 gunicorn --bind :8080 web.app:app  # http://localhost:8080
 ```
@@ -106,7 +102,7 @@ The ingestion pipeline is intact but is **not** part of the running service, and
 2. Run `ingest/run_refresh.py` with `db.py` (needs Twitch/IGDB credentials from https://dev.twitch.tv/console; Steam needs no key)
 3. `python pg_to_sqlite.py --out gamedb.sqlite`
 4. `sqlite3 gamedb.sqlite < prepare_snapshot.sql`
-5. Publish as a new Release asset, rebuild, redeploy
+5. Rebuild and redeploy (the snapshot stays out of git and is not published)
 
 Both ingest passes are idempotent, so re-running is safe.
 
@@ -141,7 +137,7 @@ compare_backends.py         # diffs SQLite output against Postgres
 
 ## Data
 
-Game data is the property of IGDB, Steam, and Metacritic. It was collected for coursework and is redistributed here as a static snapshot for demonstration only.
+Game data is the property of IGDB, Steam, and Metacritic. It was collected for coursework; the snapshot is not redistributed.
 
 ## Presentation
 

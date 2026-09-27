@@ -12,8 +12,9 @@
 #     docker build -f Dockerfile.frozen -t gamedb-web .
 #
 # gamedb.sqlite is deliberately NOT in git - at 423 MB it exceeds GitHub's
-# 100 MB file limit. It lives as a GitHub Release asset (2 GB limit) and is
-# downloaded before the build. See README.
+# 100 MB file limit - and it is not distributed at all, since it is built from
+# IGDB and Steam data under their terms. Build it first (see README, Refreshing
+# the catalog).
 
 FROM python:3.12-slim
 
