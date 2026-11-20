@@ -26,33 +26,33 @@ The whole application is one Cloud Run container with **no database server**. A 
                     └─────────────────────────────────┘
 ```
 
-Every filter in the UI maps one-to-one onto a query-string parameter, so any view is a shareable URL — `?q=zelda`, `?genre=Adventure&min_score=85`, `?sort=popularity&min_users=4000`.
+Every filter in the UI maps one-to-one onto a query-string parameter, so any view is a shareable URL - `?q=zelda`, `?genre=Adventure&min_score=85`, `?sort=popularity&min_users=4000`.
 
 ### The ranking
 
-- **Critic score** — a plain average of the usable critic sources: IGDB's critic rating (dropped from the average when its review count falls below the threshold, as a noise filter) and Metacritic (always used when present; it carries no review count, so it can't be count-weighted).
-- **User score** — a count-weighted average of Steam's percent-positive and IGDB's user rating, weighted by how many people are behind each.
-- **Final** — `critic × w + user × (1 − w)`, with `w` exposed in the UI as a slider.
+- **Critic score** - a plain average of the usable critic sources: IGDB's critic rating (dropped from the average when its review count falls below the threshold, as a noise filter) and Metacritic (always used when present; it carries no review count, so it can't be count-weighted).
+- **User score** - a count-weighted average of Steam's percent-positive and IGDB's user rating, weighted by how many people are behind each.
+- **Final** - `critic × w + user × (1 − w)`, with `w` exposed in the UI as a slider.
 
 A game needs both a critic and a user score to appear in the ranking. Search mode relaxes that, returning partial-score games with nulls.
 
 ## Why it's built this way
 
-The graded version ran a Cloud SQL PostgreSQL instance (`db-g1-small`) behind Cloud Run, with the ingestion job on a Cloud Scheduler trigger and credentials in Secret Manager. It worked, and it cost about **$1/day** — because a managed database bills continuously whether or not anyone visits, while Cloud Run bills only per request.
+The graded version ran a Cloud SQL PostgreSQL instance (`db-g1-small`) behind Cloud Run, with the ingestion job on a Cloud Scheduler trigger and credentials in Secret Manager. It worked, and it cost about **$1/day** - because a managed database bills continuously whether or not anyone visits, while Cloud Run bills only per request.
 
 The rebuild made three findings:
 
-**The database was mostly staging data.** `raw_fetch` — the landing table holding every raw IGDB and Steam API response as JSONB — was **5,412 MB of the 6,168 MB database, 87.7%**. Nothing in the serving path reads it; its only consumer was an existence check in the ingest pipeline. Excluding it left ~756 MB of actual serving data.
+**The database was mostly staging data.** `raw_fetch` - the landing table holding every raw IGDB and Steam API response as JSONB - was **5,412 MB of the 6,168 MB database, 87.7%**. Nothing in the serving path reads it; its only consumer was an existence check in the ingest pipeline. Excluding it left ~756 MB of actual serving data.
 
-**Postgres row overhead dominated what remained.** `game_attribute` is 3.4M rows of two integers — 16 bytes of payload each — occupying 340 MB, roughly 100 bytes per row once the 23-byte tuple header, alignment padding, and index are counted. SQLite stores the same table far more compactly. The 756 MB became a **423 MB** file including indexes.
+**Postgres row overhead dominated what remained.** `game_attribute` is 3.4M rows of two integers - 16 bytes of payload each - occupying 340 MB, roughly 100 bytes per row once the 23-byte tuple header, alignment padding, and index are counted. SQLite stores the same table far more compactly. The 756 MB became a **423 MB** file including indexes.
 
-**The query layer was already portable.** The ranking query used no Postgres-only syntax — no `ILIKE`, no `array_agg`, no JSONB operators, no casts. Porting the read path meant changing `%(name)s` placeholders to `:name` and swapping the row factory. The SQL itself is unchanged.
+**The query layer was already portable.** The ranking query used no Postgres-only syntax - no `ILIKE`, no `array_agg`, no JSONB operators, no casts. Porting the read path meant changing `%(name)s` placeholders to `:name` and swapping the row factory. The SQL itself is unchanged.
 
 Result: **~$1/day → effectively $0**, inside Cloud Run's free tier.
 
 ## The snapshot
 
-`gamedb.sqlite` is **not in this repository** — at 423 MB it exceeds GitHub's 100 MB file limit. It is not distributed either: it is built from IGDB and Steam data under their terms, so each deployment builds its own snapshot (see Refreshing the catalog below) and keeps it out of git.
+`gamedb.sqlite` is **not in this repository** - at 423 MB it exceeds GitHub's 100 MB file limit. It is not distributed either: it is built from IGDB and Steam data under their terms, so each deployment builds its own snapshot (see Refreshing the catalog below) and keeps it out of git.
 
 | Table | Rows |
 |---|---:|
@@ -64,7 +64,7 @@ Result: **~$1/day → effectively $0**, inside Cloud Run's free tier.
 | company | 137,942 |
 | attribute | 9,462 |
 
-Provenance lives in the file itself — `SELECT * FROM snapshot_meta` records when it was taken, what it came from, and what was excluded.
+Provenance lives in the file itself - `SELECT * FROM snapshot_meta` records when it was taken, what it came from, and what was excluded.
 
 ## Running locally
 
@@ -92,7 +92,7 @@ gcloud run deploy gamedb-web \
   --set-env-vars "DB_PATH=/app/gamedb.sqlite"
 ```
 
-The image is ~208 MB compressed. `gamedb.sqlite` must be in the build context — note that `.dockerignore` excludes `*.db`, so the `.sqlite` extension is load-bearing.
+The image is ~208 MB compressed. `gamedb.sqlite` must be in the build context - note that `.dockerignore` excludes `*.db`, so the `.sqlite` extension is load-bearing.
 
 ## Refreshing the catalog
 
@@ -131,7 +131,7 @@ compare_backends.py         # diffs SQLite output against Postgres
 ## Known limitations
 
 - The catalog is a **frozen snapshot**. Scores and new releases do not update until someone runs the refresh above.
-- Title search is a case-insensitive substring match with no accent folding — `pokemon` won't find `Pokémon`. Postgres had `unaccent` + `pg_trgm` available; the SQLite build would need a normalized search column.
+- Title search is a case-insensitive substring match with no accent folding - `pokemon` won't find `Pokémon`. Postgres had `unaccent` + `pg_trgm` available; the SQLite build would need a normalized search column.
 - IGDB and Steam name genres differently (`Role-playing (RPG)` vs `RPG`) and are not mapped to a shared taxonomy, so both spellings appear in the filter list.
 - Cold starts pull a 208 MB image, so the first request after an idle period takes a few seconds. Subsequent requests are fast.
 
