@@ -1,10 +1,10 @@
 # Game Score Aggregator (Cloud Run)
 
+**Try it:** [Open the live site](https://gamedb-web-603466261030.us-east1.run.app) - nothing to install.
+
 A video game discovery tool that blends critic and user scores from IGDB, Steam, and Metacritic into a single ranking across **310,480 titles**, searchable and filterable by genre, platform, developer, publisher, release year, and rating-count floors.
 
 Team project - CS 3537 Cloud Computing, Appalachian State University.
-
-**Live:** https://gamedb-web-603466261030.us-east1.run.app
 
 Originally built by **Alan Ray, Anthony Samson, and Aaron White**. Since the course ended it has been re-architected to run at effectively zero cost; the original Cloud SQL design is preserved in `Dockerfile.cloudsql` and described below.
 
