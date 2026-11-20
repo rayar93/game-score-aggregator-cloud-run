@@ -4,7 +4,7 @@ A video game discovery tool that blends critic and user scores from IGDB, Steam,
 
 Team project - CS 3537 Cloud Computing, Appalachian State University.
 
-**Live:** https://gamedb-web-603466261030.us-east1.run.app
+**Live demo currently paused:** https://gamedb-web-603466261030.us-east1.run.app
 
 Originally built by **Alan Ray, Anthony Samson, and Aaron White**. Since the course ended it has been re-architected to run at effectively zero cost; the original Cloud SQL design is preserved in `Dockerfile.cloudsql` and described below.
 
