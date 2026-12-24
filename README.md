@@ -2,7 +2,7 @@
 
 **Try it:** [Open the live site](https://gamedb-web-603466261030.us-east1.run.app) - nothing to install.
 
-A video game discovery tool that blends critic and user scores from IGDB, Steam, and Metacritic into a single ranking across **310,480 titles**, searchable and filterable by genre, platform, developer, publisher, release year, and rating-count floors.
+A video game discovery tool that blends critic and user scores from IGDB, Steam, and Metacritic into a single ranking drawn from a catalog of **310,480 titles**, searchable by title and filterable by genre, release year, score floors, rating-count floors, and Steam availability.
 
 Team project - CS 3537 Cloud Computing, Appalachian State University.
 
