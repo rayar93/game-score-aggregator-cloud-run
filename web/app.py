@@ -72,20 +72,23 @@ def index():
     conn = get_db()
 
     # read filters from the URL, with safe fallbacks
-    def _int_arg(name, default, cap=None):
+    def _int_arg(name, default, lo=0, hi=10**9):
+        raw = request.args.get(name)
+        if raw is None or raw == "":
+            return default
         try:
-            v = int(request.args.get(name, default))
+            v = int(raw)
         except (ValueError, TypeError):
             return default
-        return min(v, cap) if cap is not None else v
+        return max(lo, min(v, hi))
 
-    limit = _int_arg("limit", 50, cap=1000)
-    min_critics = _int_arg("min_critics", 5)   # hard floor on IGDB critic review count
-    min_users = _int_arg("min_users", 4000)    # combined user ratings must total >= this
-    critic_weight = max(0, min(100, _int_arg("critic_weight", 50)))
-    min_score = _int_arg("min_score", 0)
-    min_critic_score = _int_arg("min_critic_score", 0)
-    min_user_score = _int_arg("min_user_score", 0)
+    limit = _int_arg("limit", 50, lo=1, hi=1000)
+    min_critics = _int_arg("min_critics", 5)   # hard floor on IGDB critic review count (browse mode)
+    min_users = _int_arg("min_users", 4000)    # combined user ratings must total >= this (browse mode)
+    critic_weight = _int_arg("critic_weight", 50, lo=0, hi=100)
+    min_score = _int_arg("min_score", 0, lo=0, hi=100)
+    min_critic_score = _int_arg("min_critic_score", 0, lo=0, hi=100)
+    min_user_score = _int_arg("min_user_score", 0, lo=0, hi=100)
     min_year = _int_arg("min_year", None)
     max_year = _int_arg("max_year", None)
     steam_only = request.args.get("steam") in ("1", "true", "yes")
@@ -100,18 +103,20 @@ def index():
 
     search_query = (request.args.get("q") or "").strip()
 
+    # In title-search mode, drop the review/rating-count floors so smaller games
+    # are still found when searched by name.
     rows = db.ranked_games(
         conn,
         limit=limit,
         steam_only=steam_only,
-        min_critic_count=min_critics,
-        min_user_count=min_users,
+        min_critic_count=0 if search_query else min_critics,
+        min_user_count=0 if search_query else min_users,
         min_score=min_score,
         min_critic_score=min_critic_score,
         min_user_score=min_user_score,
         min_year=min_year,
         max_year=max_year,
-        strict_critic_count=True,
+        strict_critic_count=not search_query,
         critic_weight=critic_weight / 100.0,
         include_genres=genres or None,
         exclude_genres=exclude_genres,
@@ -157,4 +162,8 @@ def health():
 if __name__ == "__main__":
     # Cloud Run provides PORT; default to 8080 for local runs.
     port = int(os.environ.get("PORT", 8080))
-    app.run(host="0.0.0.0", port=port, debug=True)
+    app.run(
+        host="127.0.0.1",
+        port=port,
+        debug=os.environ.get("FLASK_DEBUG") == "1",
+    )

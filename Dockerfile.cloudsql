@@ -1,16 +1,16 @@
-# Dockerfile - packages the Flask web service for Cloud Run.
+# Dockerfile.cloudsql - packages the original Cloud SQL Flask service, kept for reference.
+# Note: web/app.py now imports db_sqlite instead of db, so this file no longer runs
+# against HEAD (last runnable before commit 8742d1c, the SQLite snapshot migration).
 #
 # Build from the repo root, not from web/:
-#     docker build -t gamedb-web .
+#     docker build -f Dockerfile.cloudsql -t gamedb-web-cloudsql .
 # The build context must be the root because db.py lives there (shared with the
 # ingest scripts) and the app imports it. A build context inside web/ can't reach
 # a file one level up, so COPY db.py would be impossible.
 #
-# Run locally to confirm the container works before deploying (Task 8):
-#     docker run -p 8080:8080 --env-file .env gamedb-web
-# then open http://localhost:8080  (the --env-file passes your DB_* vars in;
-# the Cloud SQL Auth Proxy must be reachable from the container - see the notes
-# at the bottom about why localhost differs inside a container).
+# Run locally (requires Cloud SQL Auth Proxy reachable from the container):
+#     docker run -p 8080:8080 --env-file .env gamedb-web-cloudsql
+# then open http://localhost:8080.
 
 FROM python:3.12-slim
 

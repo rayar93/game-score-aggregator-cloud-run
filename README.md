@@ -13,17 +13,17 @@ Originally built by **Alan Ray, Anthony Samson, and Aaron White**. Since the cou
 The whole application is one Cloud Run container with **no database server**. A read-only SQLite snapshot of the catalog is baked into the image, so a request is served entirely from local disk.
 
 ```
-                    ┌─────────────────────────────────┐
-   request  ───────▶│  Cloud Run (scales to zero)     │
-                    │  ┌───────────────────────────┐  │
-                    │  │ Flask + gunicorn          │  │
-                    │  │ web/app.py                │  │
-                    │  ├───────────────────────────┤  │
-                    │  │ db_sqlite.py (read-only)  │  │
-                    │  ├───────────────────────────┤  │
-                    │  │ gamedb.sqlite   423 MB    │  │
-                    │  └───────────────────────────┘  │
-                    └─────────────────────────────────┘
+                    +---------------------------------+
+   request  ------->|  Cloud Run (scales to zero)     |
+                    |  +---------------------------+  |
+                    |  | Flask + gunicorn          |  |
+                    |  | web/app.py                |  |
+                    |  +---------------------------+  |
+                    |  | db_sqlite.py (read-only)  |  |
+                    |  +---------------------------+  |
+                    |  | gamedb.sqlite   423 MB    |  |
+                    |  +---------------------------+  |
+                    +---------------------------------+
 ```
 
 Every filter in the UI maps one-to-one onto a query-string parameter, so any view is a shareable URL - `?q=zelda`, `?genre=Adventure&min_score=85`, `?sort=popularity&min_users=4000`.
@@ -32,9 +32,9 @@ Every filter in the UI maps one-to-one onto a query-string parameter, so any vie
 
 - **Critic score** - a plain average of the usable critic sources: IGDB's critic rating (dropped from the average when its review count falls below the threshold, as a noise filter) and Metacritic (always used when present; it carries no review count, so it can't be count-weighted).
 - **User score** - a count-weighted average of Steam's percent-positive and IGDB's user rating, weighted by how many people are behind each.
-- **Final** - `critic × w + user × (1 − w)`, with `w` exposed in the UI as a slider.
+- **Final** - `critic * w + user * (1 - w)`, with `w` exposed in the UI as a slider.
 
-A game needs both a critic and a user score to appear in the ranking. Search mode relaxes that, returning partial-score games with nulls.
+A game needs both a critic and a user score to appear in the ranking. Search mode relaxes that, returning partial-score games with nulls and dropping the review/rating-count floors so smaller titles still appear.
 
 ## Why it's built this way
 
@@ -46,9 +46,9 @@ The rebuild made three findings:
 
 **Postgres row overhead dominated what remained.** `game_attribute` is 3.4M rows of two integers - 16 bytes of payload each - occupying 340 MB, roughly 100 bytes per row once the 23-byte tuple header, alignment padding, and index are counted. SQLite stores the same table far more compactly. The 756 MB became a **423 MB** file including indexes.
 
-**The query layer was already portable.** The ranking query used no Postgres-only syntax - no `ILIKE`, no `array_agg`, no JSONB operators, no casts. Porting the read path meant changing `%(name)s` placeholders to `:name` and swapping the row factory. The SQL itself is unchanged.
+**The query layer was already portable.** The ranking query used no Postgres-only syntax - no `ILIKE`, no `array_agg`, no JSONB operators, no casts. Porting the read path meant changing `%(name)s` placeholders to `:name` and swapping the row factory. The filtering and scoring SQL is unchanged; only tie-breaking differs.
 
-Result: **~$1/day → effectively $0**, inside Cloud Run's free tier.
+Result: **~$1/day -> effectively $0**, inside Cloud Run's free tier.
 
 ## The snapshot
 
@@ -75,10 +75,10 @@ pip install -r requirements-frozen.txt
 
 # build gamedb.sqlite (see Refreshing the catalog) and put it in the repo root, then:
 python db_sqlite.py                # smoke test: prints metadata and the top 5
-gunicorn --bind :8080 web.app:app  # http://localhost:8080
+python web/app.py                  # dev server on http://127.0.0.1:8080
 ```
 
-No credentials, no proxy, no `.env`. The serving path needs nothing but Python and the snapshot file.
+Production uses `gunicorn` (Linux/macOS or inside Docker): `gunicorn --bind :8080 web.app:app`. No credentials, no proxy, no `.env`. The serving path needs nothing but Python and the snapshot file.
 
 ## Deploying
 
@@ -92,7 +92,7 @@ gcloud run deploy gamedb-web \
   --set-env-vars "DB_PATH=/app/gamedb.sqlite"
 ```
 
-The image is ~208 MB compressed. `gamedb.sqlite` must be in the build context - note that `.dockerignore` excludes `*.db`, so the `.sqlite` extension is load-bearing.
+The image is ~208 MB compressed. `gamedb.sqlite` must be in the build context - `.gcloudignore` keeps it in the Cloud Build upload (since `.gitignore` excludes `*.sqlite`), and `.dockerignore` excludes `*.db`, so the `.sqlite` extension is load-bearing.
 
 ## Refreshing the catalog
 
@@ -111,6 +111,8 @@ Both ingest passes are idempotent, so re-running is safe.
 ```
 Dockerfile                  # frozen build - what runs in production
 Dockerfile.cloudsql         # the original Cloud SQL build, kept for reference
+Dockerfile.ingest           # Cloud Run job image for the offline ingestion pass
+.gcloudignore               # keeps gamedb.sqlite in Cloud Build uploads
 requirements-frozen.txt     # Flask + gunicorn (sqlite3 is stdlib)
 requirements.txt            # full set, for ingestion and the Postgres path
 
@@ -126,12 +128,13 @@ ingest/                     # IGDB + Steam ingestion (offline)
 pg_to_sqlite.py             # builds the snapshot from Postgres
 prepare_snapshot.sql        # precomputes the genre list into the snapshot
 compare_backends.py         # diffs SQLite output against Postgres
+reports/                    # final course presentation (PDF)
 ```
 
 ## Known limitations
 
 - The catalog is a **frozen snapshot**. Scores and new releases do not update until someone runs the refresh above.
-- Title search is a case-insensitive substring match with no accent folding - `pokemon` won't find `Pokémon`. Postgres had `unaccent` + `pg_trgm` available; the SQLite build would need a normalized search column.
+- Title search is a case-insensitive substring match with no accent folding - searching `pokemon` won't match a title spelled with an accented `e`. Postgres had `unaccent` + `pg_trgm` available; the SQLite build would need a normalized search column.
 - IGDB and Steam name genres differently (`Role-playing (RPG)` vs `RPG`) and are not mapped to a shared taxonomy, so both spellings appear in the filter list.
 - Cold starts pull a 208 MB image, so the first request after an idle period takes a few seconds. Subsequent requests are fast.
 
@@ -139,6 +142,10 @@ compare_backends.py         # diffs SQLite output against Postgres
 
 Game data is the property of IGDB, Steam, and Metacritic. It was collected for coursework; the snapshot is not redistributed.
 
-## Presentation
+## Report and presentation
 
 - **Presentation:** [reports/presentation.pdf](reports/presentation.pdf) - the six-slide CS 3537 final presentation, which covers the graded Cloud SQL version rather than the SQLite rebuild described above
+
+---
+
+More projects at [alanray.dev](https://alanray.dev) and [github.com/rayar93](https://github.com/rayar93).

@@ -55,6 +55,7 @@
     .genre-pick .count { color: #888; font-size: 0.8em; }
     .genres details { margin-top: 0.4rem; }
     .genres summary { cursor: pointer; font-size: 0.85rem; color: #555; }
+    .hint { font-weight: 400; color: #666; font-size: 0.78rem; }
   </style>
 </head>
 
@@ -83,11 +84,13 @@
     <label>
       Min critic reviews (IGDB)
       <input type="number" name="min_critics" value="{{ min_critics }}" min="0">
+      <span class="hint">Ignored during title search</span>
     </label>
 
     <label>
       Minimum user ratings
       <input type="number" name="min_users" value="{{ min_users }}" min="0">
+      <span class="hint">Ignored during title search</span>
     </label>
 
     <label>

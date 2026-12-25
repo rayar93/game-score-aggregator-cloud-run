@@ -1,0 +1,50 @@
+# Cloud Build upload filter. Kept separate from .gitignore so gamedb.sqlite
+# is included when running `gcloud builds submit .`.
+
+# --- secrets: never upload these ---
+.env
+.igdb_token.json
+
+# --- Git internals ---
+.git/
+.gitignore
+
+# --- importer resume state ---
+.igdb_bulk_progress.json
+
+# --- local database files (keep gamedb.sqlite!) ---
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+!gamedb.sqlite
+*.sqlite-wal
+*.sqlite-shm
+gamedb-full.sql.gz
+
+# --- python ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# --- ingest scripts / dev tooling / reports aren't part of the web image ---
+ingest/
+reports/
+rank.py
+
+# --- GCP / cloud credentials ---
+secrets/
+*-key.json
+service-account*.json
+
+# --- editor / OS stuff ---
+.vscode/
+.DS_Store
+Thumbs.db
+
+# --- Cloud SQL Auth Proxy ---
+cloud-sql-proxy
+cloud-sql-proxy.exe
+cloud-sql-proxy.x64.exe
+*.x64.exe

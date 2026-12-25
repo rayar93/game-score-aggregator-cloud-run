@@ -1,6 +1,6 @@
-# Dockerfile.frozen - the whole application in one image, no database server.
+# Dockerfile - the whole application in one image, no database server.
 #
-# The original Dockerfile builds a container that talks to Cloud SQL over the
+# Dockerfile.cloudsql builds a container that talks to Cloud SQL over the
 # Cloud Run <-> Cloud SQL socket. This one carries the data with it: a 423 MB
 # read-only SQLite snapshot sits inside the image, so the running service has no
 # database to connect to, no password to inject, and nothing billing by the hour
@@ -9,7 +9,7 @@
 # Build from the repo root, with gamedb.sqlite present there:
 #
 #     sqlite3 gamedb.sqlite < prepare_snapshot.sql     # once, before building
-#     docker build -f Dockerfile.frozen -t gamedb-web .
+#     docker build -t gamedb-web .
 #
 # gamedb.sqlite is deliberately NOT in git - at 423 MB it exceeds GitHub's
 # 100 MB file limit - and it is not distributed at all, since it is built from
